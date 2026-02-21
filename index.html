@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generative Agents — Smallville</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0a0a0a; color: #e0e0e0; font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+    #canvas-container { position: fixed; inset: 0; }
+
+    /* API Key Modal */
+    #api-modal { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; }
+    #api-modal.hidden { display: none; }
+    .modal-box { background: #1a1a2e; border: 1px solid #4a4a8a; border-radius: 16px; padding: 36px; width: 420px; box-shadow: 0 0 60px rgba(100,100,255,0.2); }
+    .modal-box h2 { font-size: 1.4rem; margin-bottom: 8px; color: #a0a0ff; }
+    .modal-box p { font-size: 0.85rem; color: #999; margin-bottom: 20px; line-height: 1.5; }
+    .modal-box input { width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid #4a4a8a; background: #0d0d1a; color: #e0e0e0; font-size: 0.95rem; outline: none; margin-bottom: 14px; }
+    .modal-box input:focus { border-color: #7070ff; }
+    .modal-box button { width: 100%; padding: 12px; border-radius: 8px; background: linear-gradient(135deg, #5050cc, #8050cc); color: white; font-size: 1rem; border: none; cursor: pointer; }
+
+    /* HUD */
+    #hud { position: fixed; top: 16px; left: 16px; z-index: 100; background: rgba(10,10,30,0.88); border: 1px solid #2a2a5a; border-radius: 12px; padding: 12px 16px; min-width: 250px; max-width: 280px; backdrop-filter: blur(6px); }
+    #hud h3 { font-size: 0.75rem; color: #7070ff; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    #agent-list { list-style: none; }
+    #agent-list li { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 4px 0; border-bottom: 1px solid #1a1a3a; cursor: pointer; transition: color 0.2s; }
+    #agent-list li:last-child { border-bottom: none; }
+    #agent-list li:hover { color: #a0a0ff; }
+    .agent-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .agent-status { font-size: 0.68rem; color: #777; margin-left: auto; max-width: 90px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+
+    /* Time */
+    #time-display { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 100; background: rgba(10,10,30,0.88); border: 1px solid #2a2a5a; border-radius: 10px; padding: 8px 22px; text-align: center; backdrop-filter: blur(6px); }
+    #time-display .time { font-size: 1.35rem; font-weight: 700; color: #e0e0ff; letter-spacing: 2px; }
+    #time-display .day { font-size: 0.72rem; color: #888; margin-top: 2px; }
+
+    /* Controls */
+    #controls { position: fixed; top: 16px; right: 16px; z-index: 100; background: rgba(10,10,30,0.88); border: 1px solid #2a2a5a; border-radius: 12px; padding: 12px 14px; backdrop-filter: blur(6px); display: flex; flex-direction: column; gap: 6px; }
+    #controls label { font-size: 0.72rem; color: #888; text-align: center; }
+    .speed-btns { display: flex; gap: 5px; }
+    .speed-btn { padding: 5px 9px; border-radius: 6px; border: 1px solid #4a4a8a; background: #1a1a3a; color: #a0a0ff; font-size: 0.78rem; cursor: pointer; transition: all 0.2s; }
+    .speed-btn.active { background: #5050cc; border-color: #7070ff; color: white; }
+    .speed-btn:hover { background: #3a3a6a; }
+
+    /* Detail Panel */
+    #detail-panel { position: fixed; bottom: 16px; left: 16px; z-index: 100; background: rgba(10,10,30,0.94); border: 1px solid #2a2a5a; border-radius: 12px; padding: 16px; width: 360px; max-height: 400px; backdrop-filter: blur(6px); overflow: hidden; transition: transform 0.3s, opacity 0.3s; }
+    #detail-panel.hidden { transform: translateY(20px); opacity: 0; pointer-events: none; }
+    #detail-panel h3 { font-size: 1rem; color: #a0a0ff; margin-bottom: 3px; }
+    #detail-bio { font-size: 0.75rem; color: #999; margin-bottom: 10px; font-style: italic; }
+    #detail-tabs { display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap; }
+    .dtab { padding: 4px 9px; border-radius: 6px; border: 1px solid #3a3a6a; background: transparent; color: #888; font-size: 0.72rem; cursor: pointer; transition: all 0.15s; }
+    .dtab.active { background: #3a3a6a; color: #c0c0ff; }
+    .dtab:hover { background: #2a2a5a; }
+    #detail-content { font-size: 0.78rem; color: #ccc; overflow-y: auto; max-height: 240px; line-height: 1.6; }
+    #detail-content::-webkit-scrollbar { width: 4px; }
+    #detail-content::-webkit-scrollbar-track { background: #1a1a3a; }
+    #detail-content::-webkit-scrollbar-thumb { background: #4a4a8a; border-radius: 2px; }
+    .memory-item { padding: 5px 0; border-bottom: 1px solid #1a1a3a; }
+    .memory-item:last-child { border-bottom: none; }
+    .memory-time { font-size: 0.67rem; color: #666; }
+    .detail-row { margin-bottom: 6px; }
+    .speech-preview { margin-top: 8px; padding: 6px 8px; background: #1a1a3a; border-radius: 6px; font-style: italic; border-left: 2px solid #5050aa; }
+    .gossip-preview { margin-top: 8px; padding: 6px 8px; background: #1a0a2a; border-radius: 6px; font-size: 0.73rem; border-left: 2px solid #8844cc; }
+    .chat-record { margin-bottom: 12px; border-bottom: 1px solid #1a1a3a; padding-bottom: 10px; }
+    .chat-record:last-child { border-bottom: none; }
+    .chat-meta { font-size: 0.67rem; color: #666; margin-bottom: 6px; }
+    .chat-line { display: flex; gap: 6px; margin-bottom: 4px; font-size: 0.76rem; line-height: 1.4; }
+    .chat-speaker { font-weight: 700; flex-shrink: 0; }
+    .chat-text { color: #ccc; }
+
+    /* Speech bubble */
+    .speech-bubble { position: absolute; background: rgba(16,16,40,0.96); border: 1px solid #5050aa; border-radius: 10px; padding: 6px 10px; font-size: 0.71rem; color: #e0e0ff; max-width: 190px; word-wrap: break-word; pointer-events: none; white-space: pre-wrap; line-height: 1.4; z-index: 50; box-shadow: 0 4px 20px rgba(80,80,200,0.3); }
+    .speech-bubble::after { content: ''; position: absolute; bottom: -6px; left: 14px; width: 10px; height: 6px; background: rgba(16,16,40,0.96); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+
+    /* Log Panel */
+    #log-panel { position: fixed; bottom: 16px; right: 16px; z-index: 100; background: rgba(10,10,30,0.9); border: 1px solid #2a2a5a; border-radius: 12px; padding: 12px 14px; width: 340px; backdrop-filter: blur(6px); }
+    #log-panel h4 { font-size: 0.72rem; color: #7070ff; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 7px; }
+    #log-entries { font-size: 0.71rem; color: #bbb; max-height: 220px; overflow-y: auto; line-height: 1.6; }
+    #log-entries::-webkit-scrollbar { width: 3px; }
+    #log-entries::-webkit-scrollbar-thumb { background: #3a3a7a; }
+    .log-entry { padding: 3px 0; border-bottom: 1px solid #1a1a3a; }
+    .log-entry:last-child { border-bottom: none; }
+    .log-social { background: rgba(80,40,120,0.18); border-left: 2px solid #8844cc; padding-left: 5px; margin-left: -5px; }
+    .log-time { color: #555; }
+    .log-name { font-weight: 600; }
+
+    /* Tooltip */
+    #tooltip { position: fixed; z-index: 200; background: rgba(16,16,44,0.96); border: 1px solid #5050aa; border-radius: 8px; padding: 7px 11px; font-size: 0.76rem; pointer-events: none; color: #e0e0ff; display: none; max-width: 210px; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <div id="api-modal">
+    <div class="modal-box">
+      <h2>Generative Agents — Smallville</h2>
+      <p>Enter your Anthropic API key to power the agents.</p>
+      <input type="password" id="api-key-input" placeholder="sk-ant-..." />
+      <button id="start-btn">Start Simulation</button>
+    </div>
+  </div>
+
+  <div id="hud">
+    <h3>Residents</h3>
+    <ul id="agent-list"></ul>
+  </div>
+
+  <div id="time-display">
+    <div class="time" id="clock">08:00</div>
+    <div class="day" id="day-label">Day 1 — Morning</div>
+  </div>
+
+  <div id="controls">
+    <label>Speed</label>
+    <div class="speed-btns">
+      <button class="speed-btn" data-speed="0.5">0.5x</button>
+      <button class="speed-btn active" data-speed="1">1x</button>
+      <button class="speed-btn" data-speed="2">2x</button>
+      <button class="speed-btn" data-speed="4">4x</button>
+    </div>
+  </div>
+
+  <div id="detail-panel" class="hidden">
+    <h3 id="detail-name">Agent Name</h3>
+    <div id="detail-bio">Bio here</div>
+    <div id="detail-tabs">
+      <button class="dtab active" data-tab="current">Now</button>
+      <button class="dtab" data-tab="chats">Chats</button>
+      <button class="dtab" data-tab="memory">Memory</button>
+      <button class="dtab" data-tab="plan">Plan</button>
+      <button class="dtab" data-tab="reflect">Reflections</button>
+      <button class="dtab" data-tab="relations">Relations</button>
+    </div>
+    <div id="detail-content"></div>
+  </div>
+
+  <div id="log-panel">
+    <h4>Event Log</h4>
+    <div id="log-entries"></div>
+  </div>
+
+  <div id="tooltip"></div>
+  <div id="canvas-container"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
